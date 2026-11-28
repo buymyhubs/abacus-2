@@ -40,7 +40,7 @@ end
 local function start_recording()
     local ch = mono and 1 or dev:getChannelCount()
     file_n = file_n + 1
-    file = assert(io.open(os.date("lovis-%Y%m%d-%H%M%S-") .. file_n .. ".wav", "wb"))
+    file = assert(io.open(os.date("abacus2-%Y%m%d-%H%M%S-") .. file_n .. ".wav", "wb"))
     file:write("RIFF", u32(0), "WAVE", "fmt ", u32(16),
         love.data.pack("string", "<I2I2I4I4I2I2", 1, ch, rate, rate * ch * 2, ch * 2, 16),
         "data", u32(0))

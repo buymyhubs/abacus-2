@@ -1,23 +1,17 @@
 local rate, channels = ...
-require("love.audio"); require("love.sound"); require("love.timer"); require("love.data")
+require("love.audio"); require("love.sound"); require("love.timer"); require("love.thread")
 local ffi = require("ffi")
 
-
-ffi.cdef[[ void sync(void); ]]
 local ctl = love.thread.getChannel("cap_ctl")
 local viz = love.thread.getChannel("viz")
+local wr = love.thread.getChannel("wr")
+local writer = love.thread.newThread("writer.lua")
+writer:start(rate)
 local devices = love.audio.getRecordingDevices()
-local dev, file, bytes
+local dev
 local mono = false
+local recording = false
 local file_n = 0
-
-local function u32(n) return love.data.pack("string", "<I4", n) end
-
-local function sync_fs()
-    ffi.C.sync()
-    -- os command just in case? idk
-    os.execute("sync")
-end
 
 local function open_device(i)
     if dev then dev:stop() end
@@ -40,41 +34,34 @@ end
 local function start_recording()
     local ch = mono and 1 or dev:getChannelCount()
     file_n = file_n + 1
-    file = assert(io.open(os.date("abacus2-%Y%m%d-%H%M%S-") .. file_n .. ".wav", "wb"))
-    file:write("RIFF", u32(0), "WAVE", "fmt ", u32(16),
-        love.data.pack("string", "<I2I2I4I4I2I2", 1, ch, rate, rate * ch * 2, ch * 2, 16),
-        "data", u32(0))
-    bytes = 0
+    wr:push({"open", os.date("abacus2-%Y%m%d-%H%M%S-") .. file_n .. ".wav", ch})
+    recording = true
 end
 
 local function stop_recording()
-    if not file then return end
-    file:seek("set", 4);  file:write(u32(36 + bytes))
-    file:seek("set", 40); file:write(u32(bytes))
-    file:close()
-    file = nil
-    sync_fs()
+    if not recording then return end
+    wr:push({"close"})
+    recording = false
 end
 
 open_device(1)
 while true do
+    local err = writer:getError()
+    if err then error(err) end
+
     local msg = ctl:pop()
     if msg == "quit" then break
-    elseif msg == "rec" then if file then stop_recording() else start_recording() end
+    elseif msg == "rec" then if recording then stop_recording() else start_recording() end
     elseif msg == "mono" then
         mono = not mono
-        if file then stop_recording(); start_recording() end -- channel count changed: new file
+        if recording then stop_recording(); start_recording() end -- channel count changed: new file
     elseif type(msg) == "number" then stop_recording(); open_device(msg)
     end
 
     local d = dev:getData()
     if d then
         if mono and d:getChannelCount() == 2 then d = downmix(d) end
-        if file then
-            local s = d:getString()
-            file:write(s)
-            bytes = bytes + #s
-        end
+        if recording then wr:push({"data", d:getString()}) end
         viz:push(d)
     else
         love.timer.sleep(0.01)
@@ -82,3 +69,5 @@ while true do
 end
 stop_recording()
 dev:stop()
+wr:push({"quit"})
+writer:wait()

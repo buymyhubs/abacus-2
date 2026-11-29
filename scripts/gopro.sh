@@ -391,7 +391,28 @@ function start_gopro_webcam_mode {
     green "Successfully started the GoPro Webcam mode. (The icon on the Camera should have changed)"
 }
 
+function wait_for_gopro_ip {
+    local dev net
+
+    for _ in $(seq 120); do
+        grep -qsx 2672 /sys/bus/usb/devices/*/idVendor || return 0
+        for dev in /sys/bus/usb/devices/*; do
+            [ "$(cat "$dev/idVendor" 2>/dev/null)" = 2672 ] || continue
+            for net in "$dev"/*/net/*; do
+                [ -e "$net" ] || continue
+                if ip -4 -o addr show dev "${net##*/}" 2>/dev/null | grep -q inet; then
+                    GOPRO_DEVICE=${GOPRO_DEVICE:-${net##*/}}
+                    return 0
+                fi
+            done
+        done
+        sleep 0.5
+    done
+}
+
 function start_webcam {
+
+    wait_for_gopro_ip
 
     if [[ ! ${GOPRO_DEVICE} ]] && [[ ! ${GOPRO_IP} ]]; then
         discover_device

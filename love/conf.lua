@@ -1,3 +1,4 @@
+---@diagnostic disable-next-line: duplicate-set-field
 function love.conf(t)
     t.audio.mic = true
     t.console = false

@@ -22,6 +22,10 @@ function camera.draw()
     if frame then image:replacePixels(frame); frame:release() end
 
     love.graphics.draw(image, 0, 0, 0, GLOBAL.screen_width / W, GLOBAL.screen_height / H)
+    love.graphics.setColor(0,0,0,1)
+    love.graphics.printf(GLOBAL.camera.text, 0, (GLOBAL.screen_height / 2) - (GLOBAL.font:getHeight() / 2), GLOBAL.screen_width, "center")
+    love.graphics.setColor(1,1,1,1)
+    love.graphics.printf(GLOBAL.camera.text, 0, (GLOBAL.screen_height / 2) - (GLOBAL.font:getHeight() / 2)-8, GLOBAL.screen_width-8, "center")
 end
 
 function camera.stop()

@@ -4,8 +4,9 @@ if os.getenv("LOCAL_LUA_DEBUGGER_VSCODE") == "1" then
   require("lldebugger").start()
   debug_mode = true
 end
+GLOBAL = { FFT = {}, sample = {}, transient = {}, beat = {}, font = {}, camera = {} }
+---@diagnostic disable-next-line: deprecated
 local unpack = table.unpack or unpack
-GLOBAL = {FFT={},sample={},transient={},beat={}}
 GLOBAL.FFT.size = 1024
 GLOBAL.FFT.result = {}
 GLOBAL.amplitude = 10
@@ -15,6 +16,7 @@ GLOBAL.kick_color_enabled = false
 GLOBAL.kick_screen_enabled = false
 GLOBAL.kick_bump_enabled = true
 GLOBAL.kick_active = false
+GLOBAL.camera.text = "RESEARCH"
 
 -- random value between 0 and 1 that changes on each kick detection
 GLOBAL.bump = 1
@@ -74,10 +76,13 @@ end
 
 
 local canvas
+---@diagnostic disable-next-line: duplicate-set-field
 function love.resize()
     canvas = love.graphics.newCanvas(GLOBAL.screen_width, GLOBAL.screen_height)
     GLOBAL.screen_width, GLOBAL.screen_height = love.graphics.getDimensions()
     love.mouse.setVisible(false)
+    GLOBAL.font = love.graphics.newFont("screens/assets/AlteHaasGroteskBold.ttf", GLOBAL.screen_width/18)
+    love.graphics.setFont(GLOBAL.font)
 end
 love.resize()
 print(GLOBAL.screen_width)
@@ -173,6 +178,7 @@ end
 
 local sure = false
 local keys_pressed = {}
+---@diagnostic disable-next-line: duplicate-set-field
 function love.update(dt)
     sure = false
     keys_pressed = {}
@@ -258,6 +264,7 @@ local function bool_to_string(bool)
     end
 end
 
+---@diagnostic disable-next-line: duplicate-set-field
 function love.draw()
     love.graphics.setCanvas(canvas)
         love.graphics.clear(0, 0, 0, 1)
@@ -342,7 +349,7 @@ local keymap = {
         GLOBAL.kick_bump_enabled = false
         GLOBAL.kick_color_enabled = false
         GLOBAL.kick_screen_enabled = false
-    end,       
+    end,
     ["i"] = function ()
         color_A = colors.get_invert(color_A)
         color_B = colors.get_invert(color_B)
@@ -364,13 +371,15 @@ local keymap = {
     end
 }
 
-function love.keypressed( key, scancode, isrepeat )
+---@diagnostic disable-next-line: duplicate-set-field
+function love.keypressed(key, scancode, isrepeat)
     if keymap[key] == nil then
         return
     end
     keymap[key]()
 end
 
+---@diagnostic disable-next-line: duplicate-set-field
 function love.quit()
     screens.camera.stop()
     cap_ctl:push("quit")

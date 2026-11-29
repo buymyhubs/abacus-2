@@ -27,6 +27,8 @@ mmdebstrap:
     - kmod
     - ffmpeg
     - libgphoto2-6
+    - curl
+    - iproute2
   customize-hooks:
     - mkdir -p $1/overlay $1/mnt/usb
     - chmod 755 $1/usr/local/sbin/overlay-init $1/usr/local/sbin/abacus-2-usb

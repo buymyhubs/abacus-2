@@ -61,7 +61,8 @@ local screens = {
     osc = require("screens.osc"),
     boxes = require("screens.boxes"),
     stripes = require("screens.stripes"),
-    squiggle = require("screens.squiggle")
+    squiggle = require("screens.squiggle"),
+    camera = require("screens.camera")
     -- kick = require("screens.kick")
 }
 local current_screen = screens.status
@@ -307,6 +308,9 @@ local keymap = {
     ["5"] = function ()
         current_screen = screens.stripes
     end,
+    ["6"] = function ()
+        current_screen = screens.camera
+    end,
     ["m"] = function ()
         cap_ctl:push("mono")
     end,
@@ -368,6 +372,7 @@ function love.keypressed( key, scancode, isrepeat )
 end
 
 function love.quit()
+    screens.camera.stop()
     cap_ctl:push("quit")
     capture_thread:wait()
 end

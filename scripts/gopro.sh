@@ -454,11 +454,12 @@ main() {
         # check if sudo/root
         permission_check
 
-        # If module is loaded already, unload it, to maintain idempotency.
-        test_module_loaded
-
-        # modprobe the needed kernel module
-        test_module_probe
+        #### BUYMYHUBS EDIT: don't need this since we're reading the UDP stream directly
+        # # If module is loaded already, unload it, to maintain idempotency.
+        # test_module_loaded
+        #
+        # # modprobe the needed kernel module
+        # test_module_probe
 
         # prompt to plug in the cable and turn on the device
         user_confirmation

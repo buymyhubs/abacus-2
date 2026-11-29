@@ -2,7 +2,10 @@
 clear
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
 
-sudo bash "$SCRIPT_DIR/scripts/gopro.sh" webcam -f superview -n -r 720
+sleep 5
+export CAMERA_SOURCE=webcam
+[ "$EUID" -eq 0 ] || SUDO=sudo # skip sudo where not needed
+$SUDO bash "$SCRIPT_DIR/scripts/gopro.sh" webcam -f superview -n -r 720 && CAMERA_SOURCE=gopro
 clear
 
 # *should* prevent issues with crashing on hotplug

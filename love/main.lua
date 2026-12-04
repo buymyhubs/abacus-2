@@ -55,6 +55,7 @@ local loveFFT = require("lovefft-patch")
 loveFFT:init(GLOBAL.FFT.size)
 
 local colors = require("colors")
+local lights = require("lights")
 
 local screens = {
     status = require("screens.status"),

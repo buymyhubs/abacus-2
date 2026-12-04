@@ -3,6 +3,7 @@ clear
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
 
 sleep 5
+CAMERA_HWDECODE=1
 export CAMERA_SOURCE=webcam
 [ "$EUID" -eq 0 ] || SUDO=sudo # skip sudo where not needed
 $SUDO bash "$SCRIPT_DIR/scripts/gopro.sh" webcam -f superview -n -r 720 && CAMERA_SOURCE=gopro

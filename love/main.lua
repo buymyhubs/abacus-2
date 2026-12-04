@@ -1,12 +1,14 @@
 math.randomseed(os.time())
 local debug_mode = false
-if os.getenv("LOCAL_LUA_DEBUGGER_VSCODE") == "1" then
-  require("lldebugger").start()
+local lldebugger_enabled = os.getenv("LOCAL_LUA_DEBUGGER_VSCODE") == "1"
+if lldebugger_enabled or os.getenv("ABACUS_2_DEBUG") == "1" then
+  if lldebugger_enabled then require("lldebugger").start() end
   debug_mode = true
 end
 GLOBAL = { FFT = {}, sample = {}, transient = {}, beat = {}, font = {}, camera = {} }
 ---@diagnostic disable-next-line: deprecated
 local unpack = table.unpack or unpack
+local ffi = require("ffi")
 GLOBAL.FFT.size = 1024
 GLOBAL.FFT.result = {}
 GLOBAL.amplitude = 10
@@ -49,7 +51,9 @@ local function set_recording_device(index)
     GLOBAL.recording = false
     cap_ctl:push(index)
 end
-local window_data = love.sound.newSoundData(GLOBAL.FFT.size, 44100, 16, 1)
+
+-- may not be needed going forward?
+-- local window_data = love.sound.newSoundData(GLOBAL.FFT.size, 44100, 16, 1)
 
 local loveFFT = require("lovefft-patch")
 loveFFT:init(GLOBAL.FFT.size)
@@ -209,14 +213,19 @@ function love.update(dt)
         local count = stream_data:getSampleCount()
         local channels = stream_data:getChannelCount()
         GLOBAL.sample.channels = channels
+        local samples = ffi.cast("int16_t*", stream_data:getFFIPointer())
+        -- hardcoded for 16 bit depth
+        local scale = 1 / (32768 * channels)
+        local base = GLOBAL.sample.buffer_count
+        local buffer = GLOBAL.sample.buffer
         for i = 0, count - 1 do
             local s = 0
-            for c = 1, channels do
-                s = s + stream_data:getSample(i, c)
+            for c = 0, channels - 1 do
+                s = s + samples[i * channels + c]
             end
-            GLOBAL.sample.buffer_count = GLOBAL.sample.buffer_count + 1
-            GLOBAL.sample.buffer[GLOBAL.sample.buffer_count] = s / channels
+            buffer[base + i + 1] = s * scale
         end
+        GLOBAL.sample.buffer_count = base + count
         stream_data = viz:pop()
     end
 
@@ -232,11 +241,7 @@ function love.update(dt)
     end
 
     while GLOBAL.sample.buffer_count >= GLOBAL.FFT.size do
-        for i = 1, GLOBAL.FFT.size do
-            window_data:setSample(i - 1, GLOBAL.sample.buffer[i])
-        end
-        loveFFT:setSoundData(window_data)
-        loveFFT:updatePlayTime(0)
+        loveFFT:pushSamples(GLOBAL.sample.buffer, GLOBAL.FFT.size)
 
         local remaining = GLOBAL.sample.buffer_count - hop_size
         for i = 1, remaining do
@@ -275,7 +280,7 @@ function love.draw()
     love.graphics.draw(canvas)
     love.graphics.setShader()
     if debug_mode then
-        love.graphics.print(tostring("FOR RESEARCH PURPOSES ONLY. DEVICE: "..recording_devices[recording_device_index]:getName()..(GLOBAL.sample.channels == 2 and " STEREO" or " MONO")..(GLOBAL.recording and " REC" or "").." AMPLITUDE: "..GLOBAL.amplitude.." LOW ENERGY: "..GLOBAL.sample.low_energy.." KICK SENSITITVITY: "..GLOBAL.kick_sensitivity.." FPS: "..love.timer.getFPS()), 0, 0)
+        love.graphics.print(tostring("FOR RESEARCH PURPOSES ONLY. DEVICE: "..recording_devices[recording_device_index]:getName()..(GLOBAL.sample.channels == 2 and " STEREO" or " MONO").." HW H.264 DECODING: "..(GLOBAL.hw and "YAP" or "NOP") .. (GLOBAL.recording and " REC" or "").." AMPLITUDE: "..GLOBAL.amplitude.." LOW ENERGY: "..GLOBAL.sample.low_energy.." KICK SENSITITVITY: "..GLOBAL.kick_sensitivity.." FPS: "..love.timer.getFPS()), 0, 0, 0, 0.1)
     end
 end
 

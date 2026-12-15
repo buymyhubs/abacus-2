@@ -2,7 +2,7 @@ local camera = {}
 
 local W, H = 1280, 720
 local sources = {
-    gopro  = "-f mpegts -i 'udp://0.0.0.0:8554?overrun_nonfatal=1&fifo_size=5000'",
+    gopro  = "-skip_loop_filter all -f mpegts -i 'udp://0.0.0.0:8554?overrun_nonfatal=1&fifo_size=5000'",
     webcam = "-f v4l2 -input_format mjpeg -framerate 30 -video_size 1280x720 -i /dev/video0",
 }
 --- this is set by the startup script. default var there should also be webcam

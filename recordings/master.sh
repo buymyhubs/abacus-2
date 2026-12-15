@@ -89,6 +89,7 @@ for f in *.${SRC_FORMAT}; do
     -metadata title="${SONG_TITLE}" \
     -metadata artist="${ARTIST}" \
     -metadata album="${ALBUM}" \
+    -metadata track="${TRACK}" \
     -filter_complex "
     [0:a]
       aformat=channel_layouts=stereo,

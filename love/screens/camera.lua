@@ -5,15 +5,13 @@ local sources = {
     gopro  = "-skip_loop_filter all -f mpegts -i 'udp://0.0.0.0:8554?overrun_nonfatal=1&fifo_size=5000'",
     webcam = "-f v4l2 -input_format mjpeg -framerate 30 -video_size 1280x720 -i /dev/video0",
 }
---- this is set by the startup script. default var there should also be webcam
-local input = os.getenv("CAMERA_INPUT") or sources[os.getenv("CAMERA_SOURCE") or "webcam"]
-
 local frames = love.thread.getChannel("camera")
 local image = love.graphics.newImage(love.image.newImageData(W, H, "r8"))
 local thread
 
 function camera.draw()
     if not thread then
+        local input = os.getenv("CAMERA_INPUT") or sources[GLOBAL.camera.source or "webcam"]
         thread = love.thread.newThread("camthread.lua")
         thread:start(input, W, H)
     end

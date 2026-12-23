@@ -20,7 +20,6 @@ mmdebstrap:
     - libegl-mesa0
     - libgl1-mesa-dri
     - alsa-utils
-    - fbi
     - exfatprogs
     - ntfs-3g
     - dosfstools

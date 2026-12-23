@@ -37,13 +37,21 @@ GLOBAL.sample.buffer = {}
 GLOBAL.sample.buffer_count = 0
 GLOBAL.recording = false
 
-local recording_devices = love.audio.getRecordingDevices()
+local recording_devices
 local recording_device_index = 1
-local recording_device_count = #recording_devices
+local recording_device_count = 0
 local cap_ctl = love.thread.getChannel("cap_ctl")
 local viz = love.thread.getChannel("viz")
-local capture_thread = love.thread.newThread("capture.lua")
-capture_thread:start(44100, 2)
+local capture_thread
+
+-- to be removed soon anyway, just for safety
+local function start_audio()
+    recording_devices = love.audio.getRecordingDevices()
+    recording_device_count = #recording_devices
+    recording_device_index = recording_device_count
+    capture_thread = love.thread.newThread("capture.lua")
+    capture_thread:start(44100, 2)
+end
 
 local function set_recording_device(index)
     if index == nil or index < 1 or index > recording_device_count then return end
@@ -73,6 +81,7 @@ local screens = {
     -- kick = require("screens.kick")
 }
 local current_screen = screens.status
+local splash = require("splash")
 
 local screen_keys = {}
 for k in pairs(screens) do
@@ -185,6 +194,13 @@ local sure = false
 local keys_pressed = {}
 ---@diagnostic disable-next-line: duplicate-set-field
 function love.update(dt)
+    if splash then
+        local source = splash.update(dt)
+        if not source then return end
+        GLOBAL.camera.source = source
+        start_audio()
+        splash = nil
+    end
     sure = false
     keys_pressed = {}
     GLOBAL.bump_triggered = false
@@ -272,6 +288,7 @@ end
 
 ---@diagnostic disable-next-line: duplicate-set-field
 function love.draw()
+    if splash then return splash.draw() end
     love.graphics.setCanvas(canvas)
         love.graphics.clear(0, 0, 0, 1)
         current_screen.draw()
@@ -379,7 +396,7 @@ local keymap = {
 
 ---@diagnostic disable-next-line: duplicate-set-field
 function love.keypressed(key, scancode, isrepeat)
-    if keymap[key] == nil then
+    if keymap[key] == nil or (splash and key ~= "escape") then
         return
     end
     keymap[key]()
@@ -388,6 +405,8 @@ end
 ---@diagnostic disable-next-line: duplicate-set-field
 function love.quit()
     screens.camera.stop()
-    cap_ctl:push("quit")
-    capture_thread:wait()
+    if capture_thread then
+        cap_ctl:push("quit")
+        capture_thread:wait()
+    end
 end

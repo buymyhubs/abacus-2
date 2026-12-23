@@ -10,3 +10,4 @@ fseventsd-uuid
 rpi-image-gen/build
 rpi-image-gen/work
 */enwiki-latest-all-titles-in-ns0
+out/

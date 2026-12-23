@@ -3,7 +3,6 @@ MNT=/mnt/usb
 ACTION=$1
 DEV=/dev/$2
 USB_SYNC=0
-SPLASH_HOLD=3
 ACTIVE=/run/abacus-2-active
 
 case "$ACTION" in
@@ -34,18 +33,7 @@ start)
   if [ -f start.sh ]; then
     touch "$ACTIVE"
     systemctl stop getty@tty1.service
-    SPLASH=
-    if [ -f splash.png ]; then
-      fbi -T 1 -d /dev/fb0 -a -noverbose splash.png </dev/null >/dev/null 2>&1 &
-      SPLASH=1
-    fi
-    bash ./start.sh &
-    GAME=$!
-    if [ -n "$SPLASH" ]; then
-      sleep "$SPLASH_HOLD"
-      pkill -TERM -x fbi
-    fi
-    wait "$GAME"
+    bash ./start.sh
     rm -f "$ACTIVE"
     systemctl start --no-block getty@tty1.service
   fi

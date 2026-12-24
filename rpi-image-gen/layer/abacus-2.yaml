@@ -7,7 +7,17 @@
 #  rpi-debian-trixie,
 #  rpi-essential-base,
 #  rpi-misc-skel,
-#  systemd-net-min
+#  systemd-net-min,
+#  openssh-server,
+#  wireless-regulatory
+#
+# X-Env-VarPrefix: wifi
+#
+# X-Env-Var-passfile:
+# X-Env-Var-passfile-Desc: File holding the access point's WPA2 passphrase
+# X-Env-Var-passfile-Required: y
+# X-Env-Var-passfile-Valid: string
+# X-Env-Var-passfile-Set: y
 # METAEND
 ---
 mmdebstrap:
@@ -30,11 +40,19 @@ mmdebstrap:
     - iproute2
     - rpi-image-gen
     - make
+    - hostapd
+    - iw
+    - rfkill
   customize-hooks:
     - mkdir -p $1/overlay $1/mnt/usb
     - chmod 755 $1/usr/local/sbin/overlay-init $1/usr/local/sbin/abacus-2-usb
     - touch $1/root/.hushlogin
     - chroot $1 systemctl set-default multi-user.target
+    - sed -i "s|@PASSPHRASE@|$(cat "$IGconf_wifi_passfile")|" $1/etc/hostapd/hostapd.conf
+    - chmod 600 $1/etc/hostapd/hostapd.conf
+    - printf '%s:%s\n' "$IGconf_device_user1" "$(cat "$IGconf_wifi_passfile")" | chroot $1 chpasswd
+    - chroot $1 systemctl unmask hostapd.service
+    - chroot $1 systemctl enable hostapd.service
     - chroot $1 systemctl enable getty@tty1.service
     - >-
       chroot $1 systemctl mask

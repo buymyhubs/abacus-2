@@ -1,6 +1,10 @@
 device:
   layer: rpi4
   hostname: abacus-2
+  user1sudo: nopasswd
+
+ieee80211:
+  regdom: US
 
 image:
   layer: image-rpios

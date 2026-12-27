@@ -1,6 +1,6 @@
 ---@diagnostic disable-next-line: duplicate-set-field
 function love.conf(t)
-    t.audio.mic = true
+    t.modules.audio = false
     t.console = false
     t.window.width = 1280
     t.window.height = 720

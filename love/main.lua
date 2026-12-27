@@ -8,12 +8,15 @@ end
 GLOBAL = { FFT = {}, sample = {}, transient = {}, beat = {}, font = {}, camera = {} }
 ---@diagnostic disable-next-line: deprecated
 local unpack = table.unpack or unpack
-local ffi = require("ffi")
 GLOBAL.FFT.size = 1024
 GLOBAL.FFT.result = {}
+GLOBAL.base_amplitude = 10
 GLOBAL.amplitude = 10
+GLOBAL.touch = 0
+local touch_boost = 20
 GLOBAL.sample.peak = 0
-GLOBAL.kick_detection_enabled = true
+GLOBAL.sample.low_energy = 0
+GLOBAL.kick_detection_enabled = false
 GLOBAL.kick_color_enabled = false
 GLOBAL.kick_screen_enabled = false
 GLOBAL.kick_bump_enabled = true
@@ -32,39 +35,11 @@ GLOBAL.beat.tempo = 120
 GLOBAL.beat.division = 4
 GLOBAL.beat.triggered = false
 GLOBAL.beat.playing = false
-local hop_size = GLOBAL.FFT.size/8
 GLOBAL.sample.buffer = {}
 GLOBAL.sample.buffer_count = 0
 GLOBAL.recording = false
 
-local recording_devices
-local recording_device_index = 1
-local recording_device_count = 0
-local cap_ctl = love.thread.getChannel("cap_ctl")
-local viz = love.thread.getChannel("viz")
-local capture_thread
-
--- to be removed soon anyway, just for safety
-local function start_audio()
-    recording_devices = love.audio.getRecordingDevices()
-    recording_device_count = #recording_devices
-    recording_device_index = recording_device_count
-    capture_thread = love.thread.newThread("capture.lua")
-    capture_thread:start(44100, 2)
-end
-
-local function set_recording_device(index)
-    if index == nil or index < 1 or index > recording_device_count then return end
-    recording_device_index = index
-    GLOBAL.recording = false
-    cap_ctl:push(index)
-end
-
--- may not be needed going forward?
--- local window_data = love.sound.newSoundData(GLOBAL.FFT.size, 44100, 16, 1)
-
-local loveFFT = require("lovefft-patch")
-loveFFT:init(GLOBAL.FFT.size)
+local pd = require("pd")
 
 local colors = require("colors")
 local lights = require("lights")
@@ -171,7 +146,6 @@ local function low_energy()
 end
 
 local function detect_kick(dt)
-    GLOBAL.sample.low_energy = low_energy()
     local flux = math.max(0, GLOBAL.sample.low_energy - prev_loudness_low)
     prev_loudness_low = GLOBAL.sample.low_energy
 
@@ -198,7 +172,6 @@ function love.update(dt)
         local source = splash.update(dt)
         if not source then return end
         GLOBAL.camera.source = source
-        start_audio()
         splash = nil
     end
     sure = false
@@ -215,58 +188,11 @@ function love.update(dt)
     --     GLOBAL.beat.triggered = true
     --     time_since_beat = time_since_beat - time_per_beat
     -- end
-    local newResult, updated = loveFFT:get()
-    if updated then
-        GLOBAL.FFT.result = newResult
-    end
-
-    local err = capture_thread:getError()
-    if err then error(err) end
-
-    local stream_data = viz:pop()
-    GLOBAL.sample.peak = 0
-    while stream_data do
-        local count = stream_data:getSampleCount()
-        local channels = stream_data:getChannelCount()
-        GLOBAL.sample.channels = channels
-        local samples = ffi.cast("int16_t*", stream_data:getFFIPointer())
-        -- hardcoded for 16 bit depth
-        local scale = 1 / (32768 * channels)
-        local base = GLOBAL.sample.buffer_count
-        local buffer = GLOBAL.sample.buffer
-        for i = 0, count - 1 do
-            local s = 0
-            for c = 0, channels - 1 do
-                s = s + samples[i * channels + c]
-            end
-            buffer[base + i + 1] = s * scale
-        end
-        GLOBAL.sample.buffer_count = base + count
-        stream_data = viz:pop()
-    end
-
-    if GLOBAL.sample.buffer_count > GLOBAL.FFT.size then
-        local excess = GLOBAL.sample.buffer_count - GLOBAL.FFT.size
-        for i = 1, GLOBAL.FFT.size do
-            GLOBAL.sample.buffer[i] = GLOBAL.sample.buffer[excess + i]
-        end
-        GLOBAL.sample.buffer_count = GLOBAL.FFT.size
-        if debug_mode then
-            print("audio buffer overflow at "..love.timer.getTime()..". discarding "..excess.." samples.")
-        end
-    end
-
-    while GLOBAL.sample.buffer_count >= GLOBAL.FFT.size do
-        loveFFT:pushSamples(GLOBAL.sample.buffer, GLOBAL.FFT.size)
-
-        local remaining = GLOBAL.sample.buffer_count - hop_size
-        for i = 1, remaining do
-            GLOBAL.sample.buffer[i] = GLOBAL.sample.buffer[hop_size + i]
-        end
-        GLOBAL.sample.buffer_count = remaining
-    end
+    pd.update(dt)
+    GLOBAL.amplitude = GLOBAL.base_amplitude * touch_boost ^ GLOBAL.touch
 
     GLOBAL.kick_active = false
+    GLOBAL.sample.low_energy = low_energy()
     -- testing out kick detection
     if GLOBAL.kick_detection_enabled then
         detect_kick(dt)
@@ -297,7 +223,7 @@ function love.draw()
     love.graphics.draw(canvas)
     love.graphics.setShader()
     if debug_mode then
-        love.graphics.print(tostring("FOR RESEARCH PURPOSES ONLY. DEVICE: "..recording_devices[recording_device_index]:getName()..(GLOBAL.sample.channels == 2 and " STEREO" or " MONO").." HW H.264 DECODING: "..(GLOBAL.hw and "YAP" or "NOP") .. (GLOBAL.recording and " REC" or "").." AMPLITUDE: "..GLOBAL.amplitude.." LOW ENERGY: "..GLOBAL.sample.low_energy.." KICK SENSITITVITY: "..GLOBAL.kick_sensitivity.." FPS: "..love.timer.getFPS()), 0, 0, 0, 0.1)
+        love.graphics.print(tostring("FOR RESEARCH PURPOSES ONLY. HW H.264 DECODING: "..(GLOBAL.hw and "YAP" or "NOP") .. (GLOBAL.recording and " REC" or "").." AMPLITUDE: "..GLOBAL.amplitude.." LOW ENERGY: "..GLOBAL.sample.low_energy.." KICK SENSITITVITY: "..GLOBAL.kick_sensitivity.." FPS: "..love.timer.getFPS()), 0, 0, 0, 0.1)
     end
 end
 
@@ -315,10 +241,10 @@ local keymap = {
         GLOBAL.kick_sensitivity = GLOBAL.kick_sensitivity/2
     end,
     ["."] = function ()
-        GLOBAL.amplitude = GLOBAL.amplitude*2
+        GLOBAL.base_amplitude = GLOBAL.base_amplitude*2
     end,
     [","] = function ()
-        GLOBAL.amplitude = GLOBAL.amplitude/2
+        GLOBAL.base_amplitude = GLOBAL.base_amplitude/2
     end,
     ["0"] = function ()
         current_screen = screens.status
@@ -341,18 +267,8 @@ local keymap = {
     ["6"] = function ()
         current_screen = screens.camera
     end,
-    ["m"] = function ()
-        cap_ctl:push("mono")
-    end,
     ["r"] = function ()
-        GLOBAL.recording = not GLOBAL.recording
-        cap_ctl:push("rec")
-    end,
-    ["["] = function ()
-        set_recording_device(recording_device_index-1)
-    end,
-    ["]"] = function ()
-        set_recording_device(recording_device_index+1)
+        pd.record(not GLOBAL.recording)
     end,
     ["s"] = function ()
         GLOBAL.kick_screen_enabled = not GLOBAL.kick_screen_enabled
@@ -394,6 +310,56 @@ local keymap = {
     end
 }
 
+local screen_order = { screens.status, screens.osc, screens.spec, screens.bars,
+    screens.boxes, screens.stripes, screens.camera, screens.squiggle }
+local beats_per_speed = { 1, 2, 4, 8, 16 }
+local screen_speed, color_speed = 0, 0
+
+--- decimal knobs
+local knobs = {
+    { name = "SCR", min = 0, max = 127, default = 0, step = 16, set = function (v)
+        current_screen = screen_order[math.floor(v * #screen_order / 128) + 1]
+    end },
+    { name = "RDS", min = 0, max = #beats_per_speed, default = 0, step = 1, set = function (v)
+        screen_speed = v
+    end },
+    { name = "RDC", min = 0, max = #beats_per_speed, default = 0, step = 1, set = function (v)
+        color_speed = v
+        if v == 0 then keymap["w"]() end
+    end },
+    { name = "INT", min = 0, max = 127, default = 64, step = 8, set = function (v)
+        GLOBAL.base_amplitude = 10 * 2 ^ ((v - 64) / 8)
+    end },
+}
+pd.knobs(knobs)
+
+local function on_beat(speed, beat)
+    return speed > 0 and beat % beats_per_speed[speed] == 0
+end
+
+pd.on("beat", function (beat)
+    if GLOBAL.kick_bump_enabled then
+        GLOBAL.bump = math.random()
+        GLOBAL.bump_triggered = true
+    end
+    if on_beat(screen_speed, beat) then
+        current_screen = screen_order[math.random(#screen_order)]
+    end
+    if on_beat(color_speed, beat) then
+        color_A = colors.random_color()
+        color_B = colors.get_invert(color_A)
+        update_colors()
+    end
+end)
+
+pd.on("touch", function (v)
+    GLOBAL.touch = v / 127
+end)
+
+pd.on("rec", function (v)
+    GLOBAL.recording = v == 1
+    if not GLOBAL.recording then pd.sync_later() end
+end)
 ---@diagnostic disable-next-line: duplicate-set-field
 function love.keypressed(key, scancode, isrepeat)
     if keymap[key] == nil or (splash and key ~= "escape") then
@@ -405,8 +371,7 @@ end
 ---@diagnostic disable-next-line: duplicate-set-field
 function love.quit()
     screens.camera.stop()
-    if capture_thread then
-        cap_ctl:push("quit")
-        capture_thread:wait()
+    if GLOBAL.recording then
+        pd.record(false)
     end
 end

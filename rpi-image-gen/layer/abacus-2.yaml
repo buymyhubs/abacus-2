@@ -30,6 +30,8 @@ mmdebstrap:
     - libegl-mesa0
     - libgl1-mesa-dri
     - alsa-utils
+    - puredata-core
+    - puredata-common
     - exfatprogs
     - ntfs-3g
     - dosfstools

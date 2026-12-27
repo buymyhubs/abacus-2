@@ -10,5 +10,13 @@ for _ in $(seq 150); do
   sleep 0.1
 done
 
-cd "$SCRIPT_DIR/recordings"
-love ../love
+mkdir -p "$SCRIPT_DIR/recordings"
+export ABACUS_RECORDINGS="$SCRIPT_DIR/recordings"
+cd "$ABACUS_RECORDINGS"
+
+bash "$SCRIPT_DIR/scripts/pd.sh" &
+PD_PID=$!
+trap 'sleep 1; kill $PD_PID 2>/dev/null; sync' EXIT
+
+LOVE=$(command -v love || echo /Applications/love.app/Contents/MacOS/love)
+"$LOVE" "$SCRIPT_DIR/love"
